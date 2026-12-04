@@ -1,0 +1,40 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Upscaler runtime artefacts
+.upscale-*/
+clips_graded/
+clips_preview/
+clips_draft/
+base.mp4
+base_preview.mp4
+base_draft.mp4
+*.prenorm.mp4
+_concat.txt
+.agnipankh/
+libraries/
+*.fcpxml
+*.srt
+!tests/**/*.srt
+
+# Media + weights (never commit these)
+*.mp4
+*.mov
+*.png
+*.jpg
+*.pth
+*.bin
+*.param
+weights/
+models/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
