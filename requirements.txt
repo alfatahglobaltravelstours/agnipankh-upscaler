@@ -1,0 +1,18 @@
+# Core (CPU + GPU paths; torch is preinstalled on Colab GPU runtimes)
+gradio>=4.0
+numpy>=1.24
+Pillow>=10.0
+opencv-python-headless>=4.8
+pyyaml>=6.0
+tqdm>=4.66
+
+# Real-ESRGAN (torch backend) — weights download on first use (64 MB for x2plus)
+torch>=2.0
+torchvision>=0.15
+realesrgan>=0.3.0
+basicsr>=1.4.2
+facexlib>=0.3.0
+gfpgan>=1.3.8
+
+# Free transcription (Whisper) — substitute for paid ElevenLabs Scribe
+faster-whisper>=1.0
