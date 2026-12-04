@@ -81,3 +81,8 @@ from the upscaled clips. Only upscale these finished files if re-rendering is no
 - trailer-2m15s.mp4 — 59.0 MB
 
 Batch 2 total: 13 files, 135 MB
+
+## Colab test notes (2026-12-04)
+- 1-clip test (LP-A1-S01-SH01) PASSED on free T4: 1248x704 -> 2496x1408, 535s (~9 min/clip), output 26 MB. 46 clips ≈ 7h total — run the batch in chunks with `--resume`.
+- Route is now **session storage** (`/content/clips` -> `/content/upscaled-2x`), NOT Drive — the user's Drive is full.
+- Bugs found by the test and fixed in this repo: (1) probe.py `-select_streams v:0` hid the audio stream, so upscaled clips were silent — fixed, and the notebook test cell now ffprobes the audio streams; (2) basicsr 1.4.2 wheel build fails on Colab Python 3.13 — notebook setup cell now patches and pre-installs it from GitHub; (3) notebook test cell's multi-line `!python -c` was an IPython SyntaxError — now calls `upscale_video()` directly.
