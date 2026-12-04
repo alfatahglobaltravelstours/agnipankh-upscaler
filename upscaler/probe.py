@@ -42,9 +42,11 @@ class VideoInfo:
 
 
 def _probe_json(path: Path) -> dict:
+    # NOTE: do NOT pass -select_streams here. Selecting only v:0 used to
+    # hide the audio stream, so has_audio was always False and upscaled
+    # videos came out silent. Probe all streams; callers pick video/audio.
     cmd = [
         "ffprobe", "-v", "error",
-        "-select_streams", "v:0",
         "-show_entries",
         "stream=width,height,avg_frame_rate,r_frame_rate,color_transfer"
         ":stream_side_data=rotation",
