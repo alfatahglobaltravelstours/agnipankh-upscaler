@@ -38,6 +38,9 @@ class SmokeTests(unittest.TestCase):
         info = probe_video(CLIP)
         self.assertGreater(info.duration, 0)
         self.assertEqual(info.width, 1248)
+        # Regression: probe must see the audio stream (a -select_streams
+        # v:0 bug once made has_audio always False -> silent upscales).
+        self.assertTrue(info.has_audio)
         filt, stats = auto_grade(CLIP, duration=2.0)
         self.assertIsInstance(filt, str)
         self.assertIn("y_mean", stats)
@@ -56,6 +59,8 @@ class SmokeTests(unittest.TestCase):
             self.assertTrue(out.exists() and out.stat().st_size > 0)
             out_info = probe_video(out)
             self.assertEqual(out_info.width, info.width * 2)
+            # Regression: remux must keep the original audio track.
+            self.assertTrue(out_info.has_audio)
 
     def test_qc_image(self):
         with tempfile.TemporaryDirectory() as tmp:
