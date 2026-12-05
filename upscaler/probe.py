@@ -27,6 +27,17 @@ class VideoInfo:
     has_audio: bool
     color_transfer: str = ""
     rotation: float = 0.0
+    color_space: str = ""
+    color_range: str = ""
+    audio_codec: str = ""
+    nb_frames: int = 0
+
+    @property
+    def display_size(self) -> tuple[int, int]:
+        """(width, height) as decoded by ffmpeg (which auto-rotates)."""
+        if int(round(self.rotation)) % 180 == 90:
+            return self.height, self.width
+        return self.width, self.height
 
     @property
     def is_portrait(self) -> bool:
@@ -48,10 +59,10 @@ def _probe_json(path: Path) -> dict:
     cmd = [
         "ffprobe", "-v", "error",
         "-show_entries",
-        "stream=width,height,avg_frame_rate,r_frame_rate,color_transfer"
+        "stream=index,codec_type,codec_name,width,height,avg_frame_rate,"
+        "r_frame_rate,color_transfer,color_space,color_range,nb_frames"
         ":stream_side_data=rotation",
         "-show_entries", "format=duration",
-        "-show_entries", "stream=index,codec_type",
         "-of", "json",
         str(path),
     ]
@@ -79,7 +90,8 @@ def probe_video(path: str | Path) -> VideoInfo:
     data = _probe_json(path)
     streams = data.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video"), streams[0])
-    has_audio = any(s.get("codec_type") == "audio" for s in streams)
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    has_audio = audio is not None
 
     fps = _rational_to_float(video.get("avg_frame_rate"))
     fps_text = video.get("avg_frame_rate") or ""
@@ -111,4 +123,9 @@ def probe_video(path: str | Path) -> VideoInfo:
         has_audio=has_audio,
         color_transfer=str(video.get("color_transfer") or ""),
         rotation=rotation,
+        color_space=str(video.get("color_space") or ""),
+        color_range=str(video.get("color_range") or ""),
+        audio_codec=str((audio or {}).get("codec_name") or ""),
+        nb_frames=int(video.get("nb_frames") or 0)
+        if str(video.get("nb_frames") or "").isdigit() else 0,
     )

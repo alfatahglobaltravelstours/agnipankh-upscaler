@@ -7,8 +7,12 @@ upscaling: before and after an upscale, compare frames against a
 reference still (e.g. the locked character sheet) and against the
 previous clip's last frame, and flag drift.
 
-This module is pure image statistics (histogram correlation + mean
-luma/saturation) — no LLM, no model downloads. It is our own code;
+This module is pure image statistics: colour-histogram correlation, mean
+luma drift and a coarse STRUCTURE check (correlation of small grayscale
+thumbnails, so a flipped / rotated / re-framed frame no longer passes).
+It is a colour + layout continuity check. It does NOT verify identity:
+a changed face, scar or piece of jewellery can still pass. Judge those
+by eye with compare.crop_compare(). It is our own code;
 the consistency-check *idea* is credited to ViMax (MIT).
 See THIRD-PARTY-LICENSES.md.
 """
@@ -58,8 +62,21 @@ def histogram_correlation(a: str | Path, b: str | Path,
     return float(np.corrcoef(ha, hb)[0, 1])
 
 
+def structure_correlation(a: str | Path, b: str | Path,
+                          size: tuple[int, int] = (64, 36)) -> float:
+    """Pearson correlation of tiny grayscale thumbnails (layout similarity)."""
+    def _thumb(path):
+        img = Image.open(path).convert("L").resize(size, Image.BILINEAR)
+        return np.asarray(img, dtype=np.float64).ravel()
+    ta, tb = _thumb(a), _thumb(b)
+    if ta.std() == 0 or tb.std() == 0:
+        return 1.0 if np.allclose(ta, tb) else 0.0
+    return float(np.corrcoef(ta, tb)[0, 1])
+
+
 def check_continuity(reference: str | Path, candidate: str | Path,
-                     warn_below: float = 0.85) -> dict:
+                     warn_below: float = 0.85,
+                     structure_below: float = 0.6) -> dict:
     """Compare a candidate frame against a reference still.
 
     Returns histogram correlation + luma drift, and a pass/warn verdict.
@@ -69,11 +86,15 @@ def check_continuity(reference: str | Path, candidate: str | Path,
     ref_stats, cand_stats = frame_stats(reference), frame_stats(candidate)
     corr = histogram_correlation(reference, candidate)
     luma_drift = abs(ref_stats["luma_mean"] - cand_stats["luma_mean"])
-    verdict = "pass" if corr >= warn_below and luma_drift < 0.12 else "warn"
+    struct = structure_correlation(reference, candidate)
+    verdict = ("pass" if corr >= warn_below and luma_drift < 0.12
+               and struct >= structure_below else "warn")
     return {
         "reference": str(reference),
         "candidate": str(candidate),
         "hist_corr": round(corr, 3),
         "luma_drift": round(luma_drift, 3),
+        "structure_corr": round(struct, 3),
+        "checks": "colour + coarse layout only (not identity)",
         "verdict": verdict,
     }
