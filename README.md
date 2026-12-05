@@ -1,95 +1,85 @@
-# Agnipankh Upscaler
+# Agnipankh Upscaler — Agnipankh Enhance v0.2
 
-Free, open-source AI video upscaler — **Real-ESRGAN + optional RIFE**,
-with a Gradio web UI. Built for **The Last Phoenix / Agnipankh**
-(a Hinglish feature film) to upscale 1248×704 clips to 1080p/4K
-without paying for Topaz.
+Free, open-source AI video enhancement with a Topaz-style workflow.
+Built for **The Last Phoenix / Agnipankh** to take 1248×704 clips to
+1080p / 1440p / 4K.
 
-- **Upscale** any mp4/mov 2x or 4x (RealESRGAN-x2plus / x4plus /
-  animevideov3), original audio preserved.
-- **RIFE interpolation** doubles the frame rate (optional).
-- **Grade presets** incl. the film's own looks (DUST, DUSK AMBER,
-  ASH NIGHT, FURNACE, MEMORY 2024, THAKRAL COLD) + measured auto-grade.
-- **Subtitles** — free Whisper word timestamps → 2-word UPPERCASE cues,
-  burned in with the platform safe-zone style.
-- **EDL render** — cut a timeline from JSON, graded segments + 30ms
-  audio fades, lossless concat, overlays, subtitles last, -14 LUFS.
-- **QC images** — filmstrip + waveform PNGs at any time range or cut.
-- **Consistency checks** — reference-frame continuity between clips.
-- **Batch + resume** — checkpointed folder upscale; interrupted runs
-  resume instead of restarting.
-- **NLE export** — FCPXML (Final Cut) + FCP7 XML (Premiere/Resolve)
-  timelines from your cut.
-- **Library registry** — `library.yaml` per media library.
+## What it does
 
-## Quick start — Google Colab (free T4 GPU, recommended)
+| Mode | Model inside | Topaz model with the same *role* | Use it for |
+|---|---|---|---|
+| `natural` | Real-ESRGAN x2plus | Proteus Natural | Default for clean cinematic shots |
+| `fast` | realesr-general-x4v3 | Artemis | Many times faster; good first pass on all 46 clips |
+| `detail` | Real-ESRGAN x4plus | Rhea | Fabric, feathers, buildings, landscapes |
+| `denoise` | general-x4v3 at full denoise | Nyx | Noisy / heavily compressed shots |
+| `animation` | realesr-animevideov3 | Gaia | Stylized or CG shots |
+| `generative` | SeedVR2 3B (optional install) | Starlight | Selected hero shots only — experimental |
 
-1. Push this repo to GitHub (see `PUSH_TO_GITHUB.md`).
-2. Open `colab/Agnipankh_Upscaler.ipynb` in Colab (GPU runtime).
-3. Set `REPO_URL`, run all cells. Put clips in Drive at
-   `MyDrive/last-phoenix/clips/` — outputs land in
-   `MyDrive/last-phoenix/upscaled-2x/`.
-4. Test **one clip first**, check the QC images, then run the batch.
+The same role does **not** mean the same quality as Topaz. These are free models.
 
-## Run locally / Kaggle
+Controls on every mode, the same ideas as Topaz's sliders:
+
+- **Recover original detail** (0–1): blends the AI frame with a clean resize of the source. Higher values look more like the original and less "AI plastic".
+- **Denoise strength** (0–1, `fast`/`denoise` only): 0 keeps grain, 1 cleans fully. This blends the two official general-x4v3 weight sets.
+- **Temporal stabilization** (0–0.9): Real-ESRGAN works one frame at a time, so fine texture shimmers. This uses optical flow on the source frames to carry the previous enhanced frame forward and blend it in. It only blends where the motion estimate is reliable, which avoids ghosting, and it resets on scene cuts. In our test on a static shot with heavy grain, shimmer dropped by about 24% at 0.5 and 36% at 0.8.
+- **Exact output**: 2×, 4×, 1080p, 1440p, 4K UHD or WxH, with `pad` (letterbox), `fit` or `crop`. The aspect ratio is always kept. 1248×704 at 2× gives 2496×1408, which is not exactly 1440p; use `--target 1440p` if you need that.
+- **Film grain**, added after enhancement.
+- **Preview range** (`start` / `duration`): judge 3 seconds before you render a full shot.
+- **Comparison tools**: a side-by-side moving A/B video, a 100% crop sheet (plain resize | enhanced | candidate B) and a flicker score.
+- **Job report**: `<output>.mp4.json` records the model, weights checksum, backend, device, GPU memory, timings, frame counts, audio handling and warnings.
+
+Kept from v0.1: grading presets (including the film's looks), Whisper subtitles, EDL render, QC images, continuity checks, NLE XML export, batch with resume.
+
+## Quick start (Colab, free T4)
+
+Open `colab/Agnipankh_Upscaler.ipynb` and run it from top to bottom. The preview cell renders the same 3 seconds in `natural`, `fast` and `detail` and shows 100% crops. Pick a mode from that, then run the batch cell.
+
+## Command line
 
 ```bash
-git clone https://github.com/<you>/agnipankh-upscaler.git
-cd agnipankh-upscaler
-pip install -r requirements.txt        # needs a GPU for the AI backends
-# optional, faster backend (no torch needed):
-#   download realesrgan-ncnn-vulkan + rife-ncnn-vulkan releases, put on PATH
+pip install -r requirements.txt
 
-# Web UI
+# one clip, 3-second preview at 1080p
+python -m upscaler.engine clip.mp4 -o prev.mp4 --mode natural --target 1080p --start 1 --duration 3
+
+# full clip, 4K, more natural look, light grain
+python -m upscaler.engine clip.mp4 -o out_4k.mp4 --mode detail --target 4k --recover-detail 0.3 --grain 0.1
+
+# whole folder, resumable
+python -m batch.upscale_folder --input ./clips --output ./enhanced --mode natural --target 1080p
+
+# web UI
 python app.py
-
-# One clip (2x, ncnn backend if present, else torch)
-python -c "from upscaler.realesrgan import upscale_video; \
-  upscale_video('clip.mp4', 'clip_up2x.mp4', scale=2)"
-
-# Whole folder, resumable
-python -m batch.upscale_folder --input ./clips --output ./upscaled-2x \
-  --project last-phoenix --model realesrgan-x2plus --scale 2 --grade auto
-
-# EDL render (see upscaler/edl.py for the JSON format)
-python -m upscaler.edl edit/edl.json -o edit/final.mp4 --build-subtitles
 ```
-
-## Hugging Face Space
-
-`app.py` is a plain Gradio app — it runs as a Space as-is. Create a
-Space (Gradio SDK), push this repo, done. Free CPU Spaces will be
-slow (AI upscale needs GPU); for the demo use a GPU Space or point
-users at the Colab notebook.
 
 ## How it works
 
 ```
-video -> ffmpeg PNG frames -> Real-ESRGAN (2x/4x) -> ffmpeg remux + audio
-                                        -> optional RIFE -> optional grade/subs
+source ─ffmpeg pipe→ RGB frames ─model (batched fp16, auto-tiling on OOM)→
+  exact resize → recover-detail blend → temporal stabilizer → pad/crop
+  ─ffmpeg pipe→ H.264/H.265 + original audio (stream copy) + grain
 ```
 
-The official Real-ESRGAN video approach. Weights (~64 MB for x2plus)
-download once from the official GitHub releases into
-`~/.cache/agnipankh-upscaler/`.
+- The torch path never writes PNG files, so there is no stale-frame folder and less disk I/O.
+- The networks are defined in `upscaler/archs.py`. Weights load with strict key checking, so a wrong weights/network pair now fails loudly. **BasicSR and the `realesrgan` pip package are no longer needed**, which removes the Colab Python 3.13 and torchvision workarounds.
+- Frame counts are checked at the end, and the output is only renamed into place once they match.
+- Colour: YUV↔RGB conversion uses the source's matrix (untagged HD is treated as BT.709), and outputs are tagged BT.709.
+- RIFE (`--rife`) is optional. Keep 24fps unless you need slow motion. The report says whether real RIFE ran or the ffmpeg fallback did.
 
-## What it is NOT
+## Honest limits
 
-- Not Topaz. Real-ESRGAN sharpens and rebuilds detail frame-by-frame;
-  it does not have Topaz Starlight's generative rebuild or temporal
-  optical-flow consistency. On clean AI-generated footage the gap is
-  small; on noisy archival footage Topaz is still better.
-- The `passthrough` backend is a lanczos scale for pipeline smoke
-  tests only — never present it as AI upscaling.
+- Real-ESRGAN modes sharpen and rebuild texture. They cannot recover detail that was never in the source. 4K output from a 704p source is not native 4K.
+- Generative (SeedVR2) detail is invented. Faces, scars and jewellery can change. Check every generative shot by eye. It has not yet been benchmarked on a free T4; expect to need an L4 or A100 runtime.
+- The continuity check catches colour and framing drift. It does not check identity.
+- We do not train our own model. Fine-tuning would need licensed high-resolution targets and a held-out test set. It's a later project, if the pretrained models fall short.
+
+## Tests
+
+```bash
+python -m pytest tests/ -v                       # makes its own test clips
+AGNIPANKH_SKIP_MODEL_TESTS=1 python -m pytest tests/   # no weight downloads
+```
 
 ## Credits
 
-- Real-ESRGAN (BSD-3) — the upscaler. Video2X (AGPL) — pipeline ideas.
-- video-use (MIT) — grading chain, EDL render, QC image, self-eval loop.
-- ViMax (MIT) — session/resume + consistency-check patterns.
-- ButterCut (PolyForm Noncommercial) — **ideas only**: library/cut
-  organization, word-level transcripts, XML timeline export.
-  No ButterCut code is in this repo.
-- Faster-Whisper — free transcription (replaces paid ElevenLabs Scribe).
-
-Full texts: `THIRD-PARTY-LICENSES.md`. Our code: MIT (`LICENSE`).
+Real-ESRGAN (BSD-3) weights and network designs · BasicSR (Apache-2.0) layer layout · SeedVR2 and the numz runner (Apache-2.0, optional) · Video2X, video-use, ViMax, ButterCut (ideas). Full texts are in `THIRD-PARTY-LICENSES.md`. Our code is MIT.

@@ -29,6 +29,10 @@ def extract_frames(video: str | Path, out_dir: str | Path,
     video = Path(video)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    # Never mix frames from an earlier run into this one.
+    stale = list(out_dir.glob("*.png"))
+    for f in stale:
+        f.unlink()
     cmd = ["ffmpeg", "-y", "-hide_banner", "-nostats"]
     if start:
         cmd += ["-ss", f"{start:.3f}"]
@@ -64,8 +68,13 @@ def frames_to_video(frames_dir: str | Path, fps: float, out_path: str | Path,
         "-pix_fmt", "yuv420p",
     ]
     if audio_from is not None:
-        cmd += ["-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac",
-                "-b:a", "192k", "-ar", "48000", "-shortest"]
+        codec = probe_video(audio_from).audio_codec
+        cmd += ["-map", "0:v:0", "-map", "1:a:0?"]
+        if codec in {"aac", "mp3", "ac3", "eac3", "alac", "opus", "flac"}:
+            cmd += ["-c:a", "copy"]          # bit-exact original audio
+        else:
+            cmd += ["-c:a", "aac", "-b:a", "256k"]
+        cmd += ["-shortest"]
     cmd += ["-movflags", "+faststart", str(out_path)]
     run_ffmpeg(cmd)
     return out_path
@@ -82,6 +91,8 @@ def upscale_passthrough(frames_dir: str | Path, out_dir: str | Path,
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     frames = sorted(frames_dir.glob("*.png"))
+    for f in out_dir.glob("*.png"):
+        f.unlink()
     for src in frames:
         dst = out_dir / src.name
         run_ffmpeg([

@@ -2,7 +2,7 @@
 
 This repo is original code (MIT, see `LICENSE`). It builds on ideas,
 patterns and models from the projects below. **No third-party source
-code was copied verbatim into this repo in v0.1.0**: the upstream
+code was copied verbatim into this repo (v0.1.0, v0.2.0)**: the upstream
 repositories were cloned read-only for inspection, and every adopted
 function was reimplemented here in our own code, with a comment crediting
 the idea. The full license texts of the upstream projects are reproduced
@@ -12,9 +12,13 @@ below so attribution travels with the code.
 
 - Source: https://github.com/xinntao/Real-ESRGAN
 - What we use: the pretrained weights (`RealESRGAN_x2plus.pth`,
-  `RealESRGAN_x4plus.pth`, `RealESRGAN_x4plus_anime_6B.pth`) downloaded
-  at runtime from the official GitHub releases, and the documented
-  video approach (ffmpeg frame extraction → upscale → remux with audio).
+  `RealESRGAN_x4plus.pth`, `RealESRGAN_x4plus_anime_6B.pth`,
+  `realesr-animevideov3.pth`, `realesr-general-x4v3.pth`,
+  `realesr-general-wdn-x4v3.pth`) downloaded at runtime from the official
+  GitHub releases and SHA-256 verified; the published network designs
+  (RRDBNet, SRVGGNetCompact), re-implemented in `upscaler/archs.py` with
+  the same layer names so the official weights load unchanged; and the
+  denoise-strength weight blend documented by the official inference script.
 - License: BSD 3-Clause (allows commercial use with attribution).
 
 ```
@@ -46,6 +50,22 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## BasicSR — Apache License 2.0
+
+- Source: https://github.com/XPixelGroup/BasicSR
+- What we use: nothing imported since v0.2.0. `upscaler/archs.py` follows
+  the RRDBNet / SRVGGNetCompact layer layout that BasicSR and Real-ESRGAN
+  publish, so the official checkpoints load. Credited here for that
+  structure. License: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+## SeedVR2 — Apache License 2.0 (optional, not bundled)
+
+- Model: https://huggingface.co/ByteDance-Seed/SeedVR2-3B (ByteDance-Seed)
+- Runner: https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler (Apache-2.0)
+- What we use: `upscaler/seedvr2.py` calls that project's standalone CLI
+  as a subprocess when the user installs it. No SeedVR2 code or weights
+  are in this repo.
 
 ## Video2X — GNU AGPL v3.0
 

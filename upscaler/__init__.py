@@ -13,4 +13,4 @@ copied verbatim into this package.
 from .probe import probe_video, VideoInfo
 
 __all__ = ["probe_video", "VideoInfo"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
